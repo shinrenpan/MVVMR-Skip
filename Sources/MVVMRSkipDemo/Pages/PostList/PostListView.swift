@@ -101,9 +101,11 @@ private extension PostListView {
 
   struct PostRow: View {
     let post: PostListViewModel.Post
-    // Keep @MainActor: it makes the passed-in closures main-actor isolated, so Skip emits
-    // `Task(isMainActor = true)` and qualifies `PostListViewModel.ViewAction` correctly. Without
-    // it the closure is nonisolated → plain `Task` → Skip mangles the type ref into MainActor.run.
+    // @MainActor here is unchanged from MVVMR — it is NOT the Skip fix. The actual fix lives in
+    // postsList() above, where the typed action is built as a local: a qualified
+    // `PostListViewModel.ViewAction` ref written *inside* these passed-in closures gets mangled by
+    // Skip into `MainActor.run { PostListViewModel }` and fails to compile — verified to happen
+    // regardless of @MainActor. Building the action as a local outside the closure avoids it.
     let onTap: @MainActor () -> Void
     let onUserTap: @MainActor () -> Void
 
