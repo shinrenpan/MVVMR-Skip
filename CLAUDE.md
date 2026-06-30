@@ -83,8 +83,28 @@ xcodebuild -workspace Project.xcworkspace -scheme "MVVMRSkipDemo App" \
   -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO build
 ```
 
-Android compile only (no emulator needed): `gradle -p Android assembleDebug`.
-Run on a device/emulator: `skip app launch --ios` / start an Android emulator first.
+Android compile only (no emulator needed): with `ANDROID_HOME` and
+`JAVA_HOME=<Android Studio>/Contents/jbr/Contents/Home` set, run `gradle -p Android assembleDebug`
+(APK → `.build/Android/app/outputs/apk/debug/app-debug.apk`).
+
+**Running on a simulator/emulator (headless):**
+
+- **iOS** — build with `SKIP_ACTION=none` so the "Run skip gradle" phase is skipped; otherwise that
+  phase runs `gradle launchDebug`, fails (no/again Android device), and aborts the app target
+  *before* its Info.plist is processed → the resulting `.app` has no `Info.plist`/bundle id and
+  won't install. Then install + launch on the booted sim:
+  ```sh
+  xcodebuild -workspace Project.xcworkspace -scheme "MVVMRSkipDemo App" \
+    -destination 'id=<BOOTED_SIM_UDID>' -derivedDataPath /tmp/mvvmr-dd \
+    -skipPackagePluginValidation -skipMacroValidation SKIP_ACTION=none CODE_SIGNING_ALLOWED=NO build
+  xcrun simctl install booted /tmp/mvvmr-dd/Build/Products/Debug-iphonesimulator/MVVMRSkipDemo.app
+  xcrun simctl launch booted com.joe.mvvmrskip.demo
+  ```
+- **Android** — start the `Pixel_9` AVD, then:
+  ```sh
+  adb install -r .build/Android/app/outputs/apk/debug/app-debug.apk
+  adb shell am start -n com.joe.mvvmrskip.demo/mvvmrskip.demo.MainActivity
+  ```
 
 ## Migration Log
 
@@ -124,10 +144,33 @@ symptom of the module failing to compile. Fixed each (all semantically identical
 **Result: iOS `.app` and Android `app-debug.apk` both build; transpile clean.** Architecture
 untouched — all fixes are statement/declaration-level Skip-compat rewrites.
 
+### 2026-07-01 — Runtime verified on both platforms
+Ran the app on the iPhone 17 Pro simulator (native SwiftUI) and the Pixel_9 Android emulator
+(transpiled Compose). Identical UI; core MVVMR flows confirmed on Android/Compose:
+
+- **PostList renders** — `.task` fires → `doAction(.isFirstAppear)` → fetch → `@Observable` state →
+  redraw. The whole M/VM/V data flow works.
+- **Push navigation** — tapping a post pushes PostDetail: VM fires `onRoute` → View calls
+  `router.to(.postDetail(...))` → path append → `NavigationStack` + `navigationDestination(for:)` →
+  `RouteView` → `PostDetailView`. Value-based navigation + decision/execution split work on Compose.
+- **`TabView(selection:)`** — Posts ↔ Profile switch works.
+- **`.sheet` local modal** — Profile → 設定 opens the Settings sheet (with inner `NavigationStack` +
+  `topBarLeading` close button). The "sheet stays in the parent View" pattern works.
+- **CJK text** renders correctly under Compose.
+
+Headless-run gotcha (now in Build & Run): iOS must build with `SKIP_ACTION=none`, else the
+"Run skip gradle" phase aborts the app target before its Info.plist is generated → un-installable
+`.app`. (Also: an old reference-repo build `com.joe.mvvmr.demo` was lingering on the sim — ours is
+`com.joe.mvvmrskip.demo`; uninstall the old one to avoid confusion.)
+
+**Hypothesis confirmed end-to-end: pure-SwiftUI MVVMR (value-based `NavigationStack` + single
+`AppRouter`) transpiles via Skip and runs on Android with the architecture intact.**
+
 - **Open**:
-  - Runtime not yet verified on either device/emulator (compile-only so far). Launch needs a
-    running Android emulator; `.task`/`NavigationStack` realization & deeplink/notifications are the
-    runtime items from the Skip-questions list.
+  - Deeplink intent-filter not yet added to `AndroidManifest.xml`, so `mvvmr://` URLs from outside
+    the app won't route on Android (in-app deeplink buttons use `openURL`); add the intent-filter to
+    verify `.onOpenURL` + push-notification deeplink on Android.
+  - Unit tests (5 files) not yet run on either platform.
   - `topBarLeading`/`topBarTrailing`/`navigationBarTitleDisplayMode` flagged unavailable for macOS
-    by SourceKit (Package declares `.macOS(.v14)`); harmless for iOS/Android build — revisit only if
-    a macOS target is wanted.
+    by SourceKit (Package declares `.macOS(.v14)`); harmless for iOS/Android — they render fine on
+    Compose. Revisit only if a macOS target is wanted.
