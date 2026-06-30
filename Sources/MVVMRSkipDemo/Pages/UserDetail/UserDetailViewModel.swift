@@ -76,12 +76,20 @@ extension UserDetailViewModel {
   }
 
   private func handleAPIResponse(_ response: APIResponse) async {
+    // Skip cannot transpile nested enum destructuring (e.g. `.fetchUserDidFinish(.success(dto))`);
+    // un-nest into inner switches. Semantically identical to MVVMR — same doAction/Action shape.
     switch response {
-    case let .fetchUserDidFinish(.success(dto)):
-      state.user = dto.toDomain()
-      state.api.fetchUser = .success
-    case let .fetchUserDidFinish(.failure(.message(msg))):
-      state.api.fetchUser = .error(msg)
+    case let .fetchUserDidFinish(result):
+      switch result {
+      case let .success(dto):
+        state.user = dto.toDomain()
+        state.api.fetchUser = .success
+      case let .failure(error):
+        switch error {
+        case let .message(msg):
+          state.api.fetchUser = .error(msg)
+        }
+      }
     }
   }
 }

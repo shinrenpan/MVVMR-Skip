@@ -105,12 +105,20 @@ extension PostListViewModel {
   }
 
   private func handleAPIResponse(_ response: APIResponse) async {
+    // Skip cannot transpile nested enum destructuring (e.g. `.fetchPosts(.success(dtos))`);
+    // un-nest into inner switches. Semantically identical to MVVMR — same doAction/Action shape.
     switch response {
-    case let .fetchPosts(.success(dtos)):
-      state.posts = dtos.map { $0.toDomain() }
-      state.api.fetchPosts = .success
-    case let .fetchPosts(.failure(.message(msg))):
-      state.api.fetchPosts = .error(msg)
+    case let .fetchPosts(result):
+      switch result {
+      case let .success(dtos):
+        state.posts = dtos.map { $0.toDomain() }
+        state.api.fetchPosts = .success
+      case let .failure(error):
+        switch error {
+        case let .message(msg):
+          state.api.fetchPosts = .error(msg)
+        }
+      }
     }
   }
 }

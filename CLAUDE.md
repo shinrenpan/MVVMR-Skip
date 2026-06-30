@@ -64,10 +64,47 @@ Known Skip constraints to keep in mind (general Skip behavior, confirm as they c
 
 ## Build & Run
 
-> TBD — repo is currently empty. Fill in as the iOS target, Skip wiring, and Android shell land.
+Skip mode: **transpiled (Skip Lite)**. SPM is the single source of truth; the `skipstone` build
+plugin transpiles on every build. Structure: `Sources/MVVMRSkipDemo/` (module),
+`Darwin/` (iOS app + `@main`), `Android/` (gradle shell), `Project.xcworkspace`.
+
+Headless builds need the SPM build-plugin trust disabled once:
+
+```sh
+defaults write com.apple.dt.Xcode IDESkipPackagePluginFingerprintValidatation -bool YES
+defaults write com.apple.dt.Xcode IDESkipMacroFingerprintValidation -bool YES
+```
+
+iOS build (also runs skipstone transpile + Android gradle as coupled phases):
+
+```sh
+xcodebuild -workspace Project.xcworkspace -scheme "MVVMRSkipDemo App" \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/mvvmr-dd \
+  -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO build
+```
+
+Android compile only (no emulator needed): `gradle -p Android assembleDebug`.
+Run on a device/emulator: `skip app launch --ios` / start an Android emulator first.
 
 ## Migration Log
 
 > Append decisions and verification records here as work proceeds, in chronological order.
 
-- _(empty — project not yet scaffolded)_
+### 2026-07-01 — Scaffold + iOS green + clean transpile
+- **Scaffold**: adopted Skip 1.9.3 transpiled-app layout; relocated verbatim MVVMR sources into
+  `Sources/MVVMRSkipDemo/`. Folded `@main MVVMRDemoApp` Scene into public `MVVMRSkipDemoRootView`
+  (router ownership/injection model unchanged; Skip owns `@main`/Scene/Activity).
+- **iOS: GREEN** — `.app` builds for iOS Simulator.
+- **Swift → Kotlin transpile: clean** for the whole module.
+- Skip-friendly source fixes (semantically identical to MVVMR, architecture intact):
+  - **Nested enum destructuring** not transpilable → un-nested into inner `switch` in
+    `UserDetailViewModel` + `PostListViewModel` `handleAPIResponse`.
+  - **`.contentShape(Rectangle())`** not in SkipUI yet → wrapped in `#if !SKIP`
+    (`PostListView`; Compose makes the box tappable anyway).
+- **Open (Android frontier)**:
+  - Android `:app` Kotlin compile can't resolve the transpiled module symbols
+    (`MVVMRSkipDemoRootView` etc.) — suspected stale gradle/prebuild state from the earlier
+    transpile-stage failures; needs a clean Android build to confirm.
+  - `topBarLeading`/`topBarTrailing` flagged unavailable for macOS by SourceKit (Package declares
+    `.macOS(.v14)`); harmless for iOS, revisit if it affects transpile.
+  - Launch needs a running Android emulator.

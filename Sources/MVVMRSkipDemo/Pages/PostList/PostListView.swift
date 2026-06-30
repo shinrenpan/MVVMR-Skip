@@ -103,7 +103,10 @@ private extension PostListView {
             .lineLimit(2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        #if !SKIP
+        // contentShape isn't available in SkipUI yet; Compose already makes the whole box tappable.
         .contentShape(Rectangle())
+        #endif
         .onTapGesture { onTap() }
 
         Button("User \(post.userId)") {
