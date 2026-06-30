@@ -1,0 +1,21 @@
+.DS_Store
+
+# Xcode / SwiftPM
+*.xcuserstate
+xcuserdata/
+*.xcworkspace/xcuserdata/
+DerivedData/
+.build/
+.swiftpm/
+
+# Skip
+.skip/
+Skip.env.local
+
+# Android / Gradle
+Android/.gradle/
+Android/build/
+Android/app/build/
+Android/local.properties
+*.iml
+.cxx/
