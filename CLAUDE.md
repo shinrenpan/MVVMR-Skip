@@ -166,10 +166,10 @@ Headless-run gotcha (now in Build & Run): iOS must build with `SKIP_ACTION=none`
 **Hypothesis confirmed end-to-end: pure-SwiftUI MVVMR (value-based `NavigationStack` + single
 `AppRouter`) transpiles via Skip and runs on Android with the architecture intact.**
 
+- **Out of scope**: Android deeplink. The `mvvmr://` external-URL routing (`AndroidManifest.xml`
+  intent-filter + `.onOpenURL` + push-notification deeplink on Android) is intentionally not
+  implemented — not part of this experiment.
 - **Open**:
-  - Deeplink intent-filter not yet added to `AndroidManifest.xml`, so `mvvmr://` URLs from outside
-    the app won't route on Android (in-app deeplink buttons use `openURL`); add the intent-filter to
-    verify `.onOpenURL` + push-notification deeplink on Android.
   - Unit tests (5 files) not yet run on either platform.
   - `topBarLeading`/`topBarTrailing`/`navigationBarTitleDisplayMode` flagged unavailable for macOS
     by SourceKit (Package declares `.macOS(.v14)`); harmless for iOS/Android — they render fine on
