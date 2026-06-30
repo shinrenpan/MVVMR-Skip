@@ -16,7 +16,7 @@ struct SettingsView: View {
     .toolbar {
       ToolbarItem(placement: .topBarLeading) {
         Button("關閉") {
-          Task { await viewModel.doAction(.view(.close)) }
+          Task { await viewModel.doAction(.view(SettingsViewModel.ViewAction.close)) }
         }
       }
     }

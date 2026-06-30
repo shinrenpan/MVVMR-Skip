@@ -101,10 +101,33 @@ Run on a device/emulator: `skip app launch --ios` / start an Android emulator fi
     `UserDetailViewModel` + `PostListViewModel` `handleAPIResponse`.
   - **`.contentShape(Rectangle())`** not in SkipUI yet → wrapped in `#if !SKIP`
     (`PostListView`; Compose makes the box tappable anyway).
-- **Open (Android frontier)**:
-  - Android `:app` Kotlin compile can't resolve the transpiled module symbols
-    (`MVVMRSkipDemoRootView` etc.) — suspected stale gradle/prebuild state from the earlier
-    transpile-stage failures; needs a clean Android build to confirm.
-  - `topBarLeading`/`topBarTrailing` flagged unavailable for macOS by SourceKit (Package declares
-    `.macOS(.v14)`); harmless for iOS, revisit if it affects transpile.
-  - Launch needs a running Android emulator.
+### 2026-07-01 — Android compiles: APK builds (both platforms green)
+A clean Android build (`gradle -p Android assembleDebug` with `ANDROID_HOME` +
+`JAVA_HOME=<Android Studio>/Contents/jbr/Contents/Home`) surfaced the real transpiled-Kotlin
+compile errors — the earlier "Main.kt can't resolve `MVVMRSkipDemoRootView`" was a downstream
+symptom of the module failing to compile. Fixed each (all semantically identical to MVVMR):
+
+- **Nested-type enum reference from outside the VM** (`doAction(.view(.x))` in Views): Skip emits
+  the inner enum unqualified (`ViewAction.x` → unresolved). Qualify it: `.view(<VM>.ViewAction.x)`.
+  VM-internal references are fine (same scope).
+- **`AppRoute` Identifiable**: `var id: Self` → `var id: AppRoute` (Skip can't map `Self`); and the
+  associated label `id` (`postDetail(id:)`/`userDetail(id:)`) collides with the Kotlin `id`
+  property → renamed to `postId`/`userId`.
+- **`ContentUnavailableView`** not in SkipUI → `#if !SKIP` with a plain `VStack` fallback.
+- **Leading-dot init** `.init(id:)` → `User(id:)` in `PostFilterViewModel+Models`.
+- **Mangled qualified ref inside a passed-in closure**: a `<VM>.ViewAction` ref inside `PostRow`'s
+  closures got wrapped by Skip into `MainActor.run { <VM> }` (the closure transpiles to a non-
+  `isMainActor` `Task`, unlike inline `Button` actions). Fix: build the typed action as a captured
+  local in the enclosing `List` row closure (`let a: <VM>.ViewAction = .postDidTap(post)`); the
+  PostRow closures only reference the local. `@MainActor` on the closure type does NOT fix it.
+
+**Result: iOS `.app` and Android `app-debug.apk` both build; transpile clean.** Architecture
+untouched — all fixes are statement/declaration-level Skip-compat rewrites.
+
+- **Open**:
+  - Runtime not yet verified on either device/emulator (compile-only so far). Launch needs a
+    running Android emulator; `.task`/`NavigationStack` realization & deeplink/notifications are the
+    runtime items from the Skip-questions list.
+  - `topBarLeading`/`topBarTrailing`/`navigationBarTitleDisplayMode` flagged unavailable for macOS
+    by SourceKit (Package declares `.macOS(.v14)`); harmless for iOS/Android build — revisit only if
+    a macOS target is wanted.

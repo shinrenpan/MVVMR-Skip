@@ -19,7 +19,15 @@ struct PostListView: View {
           postsList()
         }
       case let .error(message):
+        #if !SKIP
         ContentUnavailableView(message, systemImage: "exclamationmark.triangle")
+        #else
+        // ContentUnavailableView isn't in SkipUI yet; plain fallback for Android.
+        VStack(spacing: 8) {
+          Image(systemName: "exclamationmark.triangle")
+          Text(message)
+        }
+        #endif
       default:
         postsList()
       }
@@ -28,12 +36,12 @@ struct PostListView: View {
     .toolbar {
       ToolbarItem(placement: .topBarLeading) {
         Button("Profile") {
-          Task { await viewModel.doAction(.view(.toProfile)) }
+          Task { await viewModel.doAction(.view(PostListViewModel.ViewAction.toProfile)) }
         }
       }
       ToolbarItem(placement: .topBarTrailing) {
         Button("Filter") {
-          Task { await viewModel.doAction(.view(.showFilter)) }
+          Task { await viewModel.doAction(.view(PostListViewModel.ViewAction.showFilter)) }
         }
       }
     }
@@ -43,9 +51,9 @@ struct PostListView: View {
           showingFilter = false
           switch callback {
           case let .didSelectUser(user):
-            await viewModel.doAction(.view(.didFilterUser(user.id)))
+            await viewModel.doAction(.view(PostListViewModel.ViewAction.didFilterUser(user.id)))
           case .showAll:
-            await viewModel.doAction(.view(.clearFilter))
+            await viewModel.doAction(.view(PostListViewModel.ViewAction.clearFilter))
           case .didCancel:
             break
           }
@@ -56,9 +64,9 @@ struct PostListView: View {
       viewModel.onRoute = { route in
         switch route {
         case let .toDetail(post):
-          router.to(.postDetail(id: post.id, title: post.title, body: post.body))
+          router.to(.postDetail(postId: post.id, title: post.title, body: post.body))
         case let .toUserDetail(userId):
-          router.to(.userDetail(id: userId))
+          router.to(.userDetail(userId: userId))
         case .toFilter:
           showingFilter = true
         case .toProfile:
@@ -67,7 +75,7 @@ struct PostListView: View {
       }
     }
     .task {
-      await viewModel.doAction(.view(.isFirstAppear))
+      await viewModel.doAction(.view(PostListViewModel.ViewAction.isFirstAppear))
     }
   }
 }
@@ -78,16 +86,24 @@ private extension PostListView {
   @ViewBuilder
   func postsList() -> some View {
     List(viewModel.state.posts) { post in
+      // Build the typed actions here (not inside PostRow's closures): a qualified
+      // `PostListViewModel.ViewAction` ref inside a passed-in closure gets mangled by Skip into
+      // `MainActor.run { PostListViewModel }`. As captured locals, the closures stay clean.
+      let tapAction: PostListViewModel.ViewAction = .postDidTap(post)
+      let userTapAction: PostListViewModel.ViewAction = .userDidTap(post.userId)
       PostRow(post: post) {
-        Task { await viewModel.doAction(.view(.postDidTap(post))) }
+        Task { await viewModel.doAction(.view(tapAction)) }
       } onUserTap: {
-        Task { await viewModel.doAction(.view(.userDidTap(post.userId))) }
+        Task { await viewModel.doAction(.view(userTapAction)) }
       }
     }
   }
 
   struct PostRow: View {
     let post: PostListViewModel.Post
+    // Keep @MainActor: it makes the passed-in closures main-actor isolated, so Skip emits
+    // `Task(isMainActor = true)` and qualifies `PostListViewModel.ViewAction` correctly. Without
+    // it the closure is nonisolated → plain `Task` → Skip mangles the type ref into MainActor.run.
     let onTap: @MainActor () -> Void
     let onUserTap: @MainActor () -> Void
 

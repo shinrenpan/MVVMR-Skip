@@ -13,26 +13,26 @@ struct ProfileView: View {
       }
       Section {
         Button("前往文章列表") {
-          Task { await viewModel.doAction(.view(.toPosts)) }
+          Task { await viewModel.doAction(.view(ProfileViewModel.ViewAction.toPosts)) }
         }
         Button("設定") {
-          Task { await viewModel.doAction(.view(.toSettings)) }
+          Task { await viewModel.doAction(.view(ProfileViewModel.ViewAction.toSettings)) }
         }
       }
       Section("Deeplink Demo") {
         Button("mvvmr://settings") {
-          Task { await viewModel.doAction(.view(.triggerDeeplink(URL(string: "mvvmr://settings")!))) }
+          Task { await viewModel.doAction(.view(ProfileViewModel.ViewAction.triggerDeeplink(URL(string: "mvvmr://settings")!))) }
         }
         Button("mvvmr://posts/1") {
-          Task { await viewModel.doAction(.view(.triggerDeeplink(URL(string: "mvvmr://posts/1")!))) }
+          Task { await viewModel.doAction(.view(ProfileViewModel.ViewAction.triggerDeeplink(URL(string: "mvvmr://posts/1")!))) }
         }
       }
       Section("Push Notification Demo") {
         Button("5 秒後推播 → mvvmr://settings") {
-          Task { await viewModel.doAction(.view(.scheduleNotification(deeplinkURL: "mvvmr://settings"))) }
+          Task { await viewModel.doAction(.view(ProfileViewModel.ViewAction.scheduleNotification(deeplinkURL: "mvvmr://settings"))) }
         }
         Button("5 秒後推播 → mvvmr://posts/1") {
-          Task { await viewModel.doAction(.view(.scheduleNotification(deeplinkURL: "mvvmr://posts/1"))) }
+          Task { await viewModel.doAction(.view(ProfileViewModel.ViewAction.scheduleNotification(deeplinkURL: "mvvmr://posts/1"))) }
         }
       }
     }

@@ -12,7 +12,15 @@ struct UserDetailView: View {
     Group {
       switch viewModel.state.api.fetchUser {
       case let .error(message):
+        #if !SKIP
         ContentUnavailableView(message, systemImage: "exclamationmark.triangle")
+        #else
+        // ContentUnavailableView isn't in SkipUI yet; plain fallback for Android.
+        VStack(spacing: 8) {
+          Image(systemName: "exclamationmark.triangle")
+          Text(message)
+        }
+        #endif
       default:
         if let user = viewModel.state.user {
           UserInfoView(user: user)
@@ -24,7 +32,7 @@ struct UserDetailView: View {
     .navigationTitle(viewModel.state.user?.name ?? "User \(viewModel.userId)")
     .navigationBarTitleDisplayMode(.inline)
     .task {
-      await viewModel.doAction(.view(.isFirstAppear))
+      await viewModel.doAction(.view(UserDetailViewModel.ViewAction.isFirstAppear))
     }
   }
 }

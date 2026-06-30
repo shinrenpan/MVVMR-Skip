@@ -4,7 +4,7 @@ import Foundation
 
 extension PostFilterViewModel {
   struct State: Sendable {
-    let users: [User] = (1...5).map { .init(id: $0) }
+    let users: [User] = (1...5).map { User(id: $0) }
   }
 }
 
